@@ -1,7 +1,12 @@
 import sqlite3
+import sys
 from pathlib import Path
 
-PASTA_PROJETO = Path(__file__).resolve().parent
+if getattr(sys, 'frozen', False):
+    PASTA_PROJETO = Path(sys.executable).resolve().parent
+else:
+    PASTA_PROJETO = Path(__file__).resolve().parent
+
 CAMINHO_BANCO = PASTA_PROJETO / "banco.sqlite"
 
 def conectar():
@@ -57,6 +62,50 @@ def criar_tabelas():
     conexao.close()
 
 
+def obter_ou_criar_tecnico(tecnico):
+    """Busca o técnico pela matrícula; se não existir, cadastra e retorna o ID."""
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    cursor.execute("SELECT id_tecnico FROM tecnico WHERE matricula = ?", (tecnico.matricula,))
+    registro = cursor.fetchone()
+
+    if registro:
+        id_tecnico = registro[0]
+    else:
+        cursor.execute(
+            "INSERT INTO tecnico (matricula, nome, turno) VALUES (?, ?, ?)",
+            (tecnico.matricula, tecnico.nome, tecnico.turno)
+        )
+        conexao.commit()
+        id_tecnico = cursor.lastrowid
+
+    conexao.close()
+    return id_tecnico
+
+
+def obter_ou_criar_equipamento(equipamento):
+    """Busca o equipamento pela tag/código; se não existir, cadastra e retorna o ID."""
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    cursor.execute("SELECT id_equipamento FROM equipamento WHERE tag_codigo = ?", (equipamento.tag_codigo,))
+    registro = cursor.fetchone()
+
+    if registro:
+        id_equipamento = registro[0]
+    else:
+        cursor.execute(
+            "INSERT INTO equipamento (tag_codigo, descricao, setor_cliente) VALUES (?, ?, ?)",
+            (equipamento.tag_codigo, equipamento.descricao, equipamento.setor_cliente)
+        )
+        conexao.commit()
+        id_equipamento = cursor.lastrowid
+
+    conexao.close()
+    return id_equipamento
+
+
 def inserir_medicao(medicao):     # 1. CREATE (INSERIR)
     """Insere um novo registro de medição no banco de dados."""
     conexao = conectar()
@@ -107,6 +156,42 @@ def listar_medicoes_com_join():    # 2. READ (CONSULTAR / BUSCAR COM JOIN)
     """
     
     cursor.execute(query)
+    resultados = cursor.fetchall()
+    conexao.close()
+    return resultados
+
+
+def listar_medicoes_por_certificado(numero_certificado):
+    """Consulta relacional (INNER JOIN) filtrada por certificado para emissão do PDF."""
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    query = """
+    SELECT 
+        m.numero_certificado,
+        m.data_calibracao,
+        e.tag_codigo,
+        e.descricao AS equipamento,
+        e.setor_cliente,
+        t.matricula,
+        t.nome AS tecnico,
+        m.parametro_cota,
+        m.valor_nominal,
+        m.tolerancia_pos,
+        m.tolerancia_neg,
+        m.meas_1,
+        m.meas_2,
+        m.valor_obtidomean,
+        m.erro_calculado,
+        m.status_resultado
+    FROM medicao m
+    INNER JOIN equipamento e ON m.id_equipamento_fk = e.id_equipamento
+    INNER JOIN tecnico t ON m.id_tecnico_fk = t.id_tecnico
+    WHERE m.numero_certificado = ?
+    ORDER BY m.id_medicao ASC;
+    """
+
+    cursor.execute(query, (numero_certificado,))
     resultados = cursor.fetchall()
     conexao.close()
     return resultados

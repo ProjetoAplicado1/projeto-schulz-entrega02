@@ -15,7 +15,9 @@ class Medicao:
     ):
         self.id_medicao = id_medicao
         self.id_equipamento = id_equipamento_fk
+        self.id_equipamento_fk = id_equipamento_fk
         self.id_tecnico = id_tecnico_fk
+        self.id_tecnico_fk = id_tecnico_fk
         self.numero_certificado = numero_certificado
         self.data_calibracao = data_calibracao
         self.parametro_cota = parametro_cota
